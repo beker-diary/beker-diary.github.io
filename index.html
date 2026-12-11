@@ -789,7 +789,7 @@
                     <span id="cloudAuthStatus" class="text-[11px] font-bold text-amber-700"></span>
                 </div>
                 <p class="text-[11px] text-slate-600">אחרי הפעלת חוקי האבטחה ב-Firebase, רק משתמש מחובר יוכל לקרוא ולכתוב את היומנים. התחבר עם אותו משתמש במחשב ובנייד (הסיסמה לא נשמרת במכשיר).</p>
-                <input type="text" id="cloudAuthApiKey" dir="ltr" autocomplete="off" placeholder="Web API Key (Firebase → Project settings)" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+                <input type="hidden" id="cloudAuthApiKey">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input type="email" id="cloudAuthEmail" dir="ltr" autocomplete="username" placeholder="אימייל" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
                     <input type="password" id="cloudAuthPassword" dir="ltr" autocomplete="current-password" placeholder="סיסמה" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
@@ -1332,12 +1332,14 @@
 
         // התחברות מאובטחת ל-Firebase (אופציונלי — אימייל וסיסמה)
         const AUTH_KEY = 'beker_firebase_auth';
-        const AUTH = { apiKey: '', email: '', uid: '', refreshToken: '', idToken: '', expiresAt: 0, error: '' };
+        // מפתח ה-Web API של פרויקט Firebase (מזהה ציבורי של הפרויקט — לא סוד; ההגנה היא בחוקי האבטחה)
+        const DEFAULT_FIREBASE_API_KEY = 'AIzaSyDs8PTB-MvVxBown2ljqq6Vm4KKX2zJ8ks';
+        const AUTH = { apiKey: DEFAULT_FIREBASE_API_KEY, email: '', uid: '', refreshToken: '', idToken: '', expiresAt: 0, error: '' };
         (() => {
             try {
                 const raw = JSON.parse(safeStorageGet(AUTH_KEY) || 'null');
                 if (raw && typeof raw === 'object') {
-                    AUTH.apiKey = String(raw.apiKey || '');
+                    AUTH.apiKey = String(raw.apiKey || DEFAULT_FIREBASE_API_KEY);
                     AUTH.email = String(raw.email || '');
                     AUTH.uid = String(raw.uid || '');
                     AUTH.refreshToken = String(raw.refreshToken || '');
