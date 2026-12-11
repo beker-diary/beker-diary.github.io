@@ -4,20 +4,26 @@
     ".write": false,
     "beker_rooms_v8": {
       "$room": {
-        ".read": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'",
-        ".write": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'"
+        ".read": "auth != null && auth.uid === 'Sz4YPrGlZpapOVcbJvNtNWijjIz2'",
+        ".write": "auth != null && auth.uid === 'Sz4YPrGlZpapOVcbJvNtNWijjIz2'"
       }
     },
     "beker_photos_v8": {
       "$room": {
-        ".read": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'",
-        ".write": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'"
+        ".read": "auth != null && auth.uid === 'Sz4YPrGlZpapOVcbJvNtNWijjIz2'",
+        ".write": "auth != null && auth.uid === 'Sz4YPrGlZpapOVcbJvNtNWijjIz2'"
       }
     },
     "beker_backups_v8": {
       "$room": {
-        ".read": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'",
-        ".write": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'"
+        ".read": "auth != null && auth.uid === 'Sz4YPrGlZpapOVcbJvNtNWijjIz2'",
+        ".write": "auth != null && auth.uid === 'Sz4YPrGlZpapOVcbJvNtNWijjIz2'"
+      }
+    },
+    "beker_safety_copies": {
+      "$room": {
+        ".read": "auth != null && auth.uid === 'Sz4YPrGlZpapOVcbJvNtNWijjIz2'",
+        ".write": "auth != null && auth.uid === 'Sz4YPrGlZpapOVcbJvNtNWijjIz2'"
       }
     }
   }
