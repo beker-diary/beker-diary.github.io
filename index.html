@@ -1076,6 +1076,8 @@
             <div id="recoveryScanStatus" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 space-y-2 mb-4 max-h-56 overflow-y-auto">
             </div>
 
+            <p id="storageHealthStatus" class="text-[11px] font-bold mb-3 px-3 py-2 rounded-xl border bg-slate-50 border-slate-200 text-slate-700">📱 אחסון במכשיר: בודק...</p>
+
             <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 mb-4 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <p class="text-xs font-bold text-emerald-950">☁️ גיבוי יומי אוטומטי בענן (30 יום) — כאן מחזירים יומן שנמחק בטעות:</p>
@@ -2714,15 +2716,22 @@
             };
         }
 
+        let lastStorageError = '';
+
+        function describeStorageError(err) {
+            if (!err) return 'unknown';
+            return `${err.name || 'Error'}${err.message ? ': ' + String(err.message).slice(0, 120) : ''}`;
+        }
+
         function showStorageFullWarning() {
             const badge = document.getElementById('cloudBadge');
             if (badge) {
-                badge.textContent = '⚠️ האחסון במכשיר מלא — הורד גיבוי!';
+                badge.textContent = '⚠️ לא ניתן לשמור במכשיר — פרטים ב"גיבוי / שחזור"';
                 badge.className = 'text-[10px] sm:text-[11px] bg-rose-950 text-rose-200 border border-rose-700 px-2 py-0.5 rounded-full font-bold';
             }
             if (!storageWarningShown) {
                 storageWarningShown = true;
-                toast('⚠️ לא ניתן לשמור במכשיר (האחסון מלא). הורד קובץ גיבוי מלא דרך "כלים וסנכרון"!');
+                toast('⚠️ לא ניתן לשמור במכשיר. הנתונים נשמרים בענן. פרטים ב"כלים וסנכרון ← גיבוי / שחזור"');
             }
         }
 
@@ -2732,15 +2741,44 @@
             localSaveTimer = null;
             try { stampLocalChanges(); } catch (e) { console.error(e); }
             const rec = buildPersistRecord();
-            return idbPut('state', rec).then(() => true).catch(() => {
-                try {
-                    localStorage.setItem(LOCAL_KEY, JSON.stringify(rec));
-                    return true;
-                } catch (e) {
-                    showStorageFullWarning();
-                    return false;
+            const tryIdb = () => idbPut('state', rec);
+            return tryIdb()
+                .catch(() => new Promise(r => setTimeout(r, 700)).then(tryIdb)) // ניסיון חוזר אחד (נעילה זמנית)
+                .then(() => { lastStorageError = ''; return true; })
+                .catch((err1) => {
+                    const e1 = describeStorageError(err1);
+                    try {
+                        localStorage.setItem(LOCAL_KEY, JSON.stringify(rec));
+                        lastStorageError = 'IndexedDB: ' + e1 + ' (נשמר בגיבוי localStorage)';
+                        return true;
+                    } catch (err2) {
+                        lastStorageError = `IndexedDB: ${e1} | localStorage: ${describeStorageError(err2)}`;
+                        console.error('[storage]', lastStorageError);
+                        showStorageFullWarning();
+                        return false;
+                    }
+                });
+        }
+
+        // בדיקת מצב האחסון במכשיר (מוצגת בחלון גיבוי / שחזור)
+        async function renderStorageHealth() {
+            const el = document.getElementById('storageHealthStatus');
+            if (!el) return;
+            const parts = [];
+            try { await idbPut('health_check', Date.now()); parts.push('IndexedDB ✅'); }
+            catch (e) { parts.push('IndexedDB ❌ ' + describeStorageError(e)); }
+            try { localStorage.setItem('beker_health_check', String(Date.now())); parts.push('localStorage ✅'); }
+            catch (e) { parts.push('localStorage ❌ ' + describeStorageError(e)); }
+            try {
+                if (navigator.storage && navigator.storage.estimate) {
+                    const est = await navigator.storage.estimate();
+                    parts.push(`בשימוש ${(est.usage / 1048576).toFixed(1)}MB מתוך ${(est.quota / 1048576).toFixed(0)}MB`);
                 }
-            });
+                if (navigator.storage && navigator.storage.persisted) parts.push((await navigator.storage.persisted()) ? 'אחסון קבוע ✅' : 'אחסון רגיל');
+            } catch (e) {}
+            if (lastStorageError) parts.push('שגיאה אחרונה: ' + lastStorageError);
+            el.textContent = '📱 אחסון במכשיר: ' + parts.join(' · ');
+            el.className = `text-[11px] font-bold mb-3 px-3 py-2 rounded-xl border ${lastStorageError ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-slate-50 border-slate-200 text-slate-700'}`;
         }
 
         // שמירה מושהית קלה — למניעת עומס בזמן הקלדה מהירה
@@ -2808,6 +2846,7 @@
 
         window.openRecoveryModal = () => {
             runDeepRecoveryScan(false);
+            renderStorageHealth();
             renderAutoBackupStatus();
             const box = document.getElementById('cloudSnapshotsList');
             if (box) box.innerHTML = '';
