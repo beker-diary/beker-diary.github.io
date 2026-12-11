@@ -1,0 +1,24 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "beker_rooms_v8": {
+      "$room": {
+        ".read": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'",
+        ".write": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'"
+      }
+    },
+    "beker_photos_v8": {
+      "$room": {
+        ".read": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'",
+        ".write": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'"
+      }
+    },
+    "beker_backups_v8": {
+      "$room": {
+        ".read": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'",
+        ".write": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'"
+      }
+    }
+  }
+}
