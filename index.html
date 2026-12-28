@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-title" content="יומן עבודה בקר">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#020617">
-    <title>יומן עבודה שבועי ולוח שנה - v8.2 | בקר משיח / בקר ע.א הנדסה אזרחית</title>
+    <title>יומן עבודה שבועי ולוח שנה - v8.3 | בקר משיח / בקר ע.א הנדסה אזרחית</title>
     <script src="vendor/tailwind.js" onerror="var s=document.createElement('script');s.src='https://cdn.tailwindcss.com';document.head.appendChild(s);"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -203,7 +203,7 @@
                         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <h1 id="headerCompanyTitle" class="text-sm sm:text-lg font-extrabold leading-none">בקר משיח בע"מ</h1>
                         <span class="text-[10px] sm:text-[11px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-extrabold">
-                            v8.2
+                            v8.3
                         </span>
                         <span id="cloudBadge" class="text-[10px] sm:text-[11px] bg-slate-900 text-emerald-400 border border-slate-700 px-2 py-0.5 rounded-full font-medium">
                                 ● נשמר אוטומטית
@@ -1736,6 +1736,61 @@
             }
         }
 
+        // =====================================================================
+        // זיכרון המיקום: היומן האחרון שנפתח או נערך בכל פרויקט (במכשיר זה בלבד, לא נשלח לענן)
+        // =====================================================================
+        const LAST_OPEN_KEY = 'beker_last_open';
+        let lastOpen = normalizeLastOpen((() => {
+            try { return JSON.parse(safeStorageGet(LAST_OPEN_KEY) || 'null'); } catch (e) { return null; }
+        })());
+        let userChosePosition = false; // האם המשתמש כבר בחר או ערך יומן מאז פתיחת האפליקציה
+
+        function normalizeLastOpen(raw) {
+            const out = { projectId: '', savedAt: 0, byProject: {} };
+            if (!raw || typeof raw !== 'object') return out;
+            if (typeof raw.projectId === 'string') out.projectId = raw.projectId;
+            out.savedAt = Number(raw.savedAt) || 0;
+            Object.entries(raw.byProject && typeof raw.byProject === 'object' ? raw.byProject : {}).forEach(([pid, v]) => {
+                if (v && typeof v.id === 'string') out.byProject[pid] = { id: v.id, ts: Number(v.ts) || 0 };
+            });
+            return out;
+        }
+
+        // נקרא רק אחרי פעולה של המשתמש (בחירה, יצירה או עריכה)
+        function rememberPosition() {
+            const pid = state.activeProjectId;
+            if (!getDiaryById(pid, state.activeDiaryId)) return;
+            const now = Date.now();
+            userChosePosition = true;
+            lastOpen.projectId = pid;
+            lastOpen.savedAt = now;
+            lastOpen.byProject[pid] = { id: state.activeDiaryId, ts: now };
+            safeStorageSet(LAST_OPEN_KEY, JSON.stringify(lastOpen));
+        }
+
+        // היומן שיש לפתוח בפרויקט: האחרון שעבדו עליו, ואם אין כזה — היומן עם התאריך האחרון
+        function pickDiaryId(p) {
+            const list = Object.values((p && p.diaries) || {});
+            if (!list.length) return null;
+            const upd = d => Number(d.updatedAt) || 0;
+            const newer = (a, b) => (b.startDate || '').localeCompare(a.startDate || '') || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+            const mem = lastOpen.byProject[p.id];
+            const remembered = mem && p.diaries[mem.id];
+            if (!remembered) return list.sort(newer)[0].id;
+            // יומן אחר שנערך אחר כך במכשיר אחר קודם ליומן שנזכר כאן
+            const edited = list.sort((a, b) => upd(b) - upd(a) || newer(a, b))[0];
+            const editedLater = upd(edited) > mem.ts + 10000 && upd(edited) > upd(remembered);
+            return editedLater ? edited.id : remembered.id;
+        }
+
+        // הפרויקט שיש לפתוח: האחרון שעבדו עליו, ואם אין כזה — הפרויקט שנערך אחרון
+        function pickProjectId() {
+            if (state.projects[lastOpen.projectId]) return lastOpen.projectId;
+            const lastEdit = p => Math.max(0, ...Object.values(p.diaries || {}).map(d => Number(d.updatedAt) || 0));
+            const list = Object.values(state.projects).sort((a, b) => lastEdit(b) - lastEdit(a));
+            return list.length ? list[0].id : null;
+        }
+
         function getDiaryById(projectId, diaryId) {
             const p = state.projects[projectId];
             return (p && p.diaries && p.diaries[diaryId]) || null;
@@ -1798,12 +1853,12 @@
                 Object.keys(fresh.diaries).forEach(did => SYNC.dirty.add(`d:${fresh.id}:${did}`));
             }
             if (!state.activeProjectId || !state.projects[state.activeProjectId]) {
-                state.activeProjectId = Object.keys(state.projects)[0];
+                state.activeProjectId = pickProjectId();
             }
             const p = state.projects[state.activeProjectId];
             ensureProjectHasDiary(p);
             if (!state.activeDiaryId || !p.diaries[state.activeDiaryId]) {
-                state.activeDiaryId = Object.keys(p.diaries)[0];
+                state.activeDiaryId = pickDiaryId(p);
                 state.activeDayIdx = 0;
             }
             const d = p.diaries[state.activeDiaryId];
@@ -2705,6 +2760,7 @@
                 settingsUpdatedAt: state.settingsUpdatedAt || 0,
                 activeProjectId: state.activeProjectId,
                 activeDiaryId: state.activeDiaryId,
+                lastOpen,
                 meetings: state.meetings,
                 contractorSignature: state.contractorSignature,
                 sync: {
@@ -2817,9 +2873,18 @@
                 if (ts && ts >= (Number(state.meetings[id].updatedAt) || 0)) delete state.meetings[id];
             });
 
-            state.activeProjectId = rec.activeProjectId && state.projects[rec.activeProjectId] ? rec.activeProjectId : Object.keys(state.projects)[0] || null;
-            const p = state.activeProjectId ? state.projects[state.activeProjectId] : null;
-            state.activeDiaryId = (p && rec.activeDiaryId && p.diaries[rec.activeDiaryId]) ? rec.activeDiaryId : (p ? Object.keys(p.diaries)[0] : null);
+            const savedLastOpen = normalizeLastOpen(rec.lastOpen);
+            if (savedLastOpen.savedAt > lastOpen.savedAt) lastOpen = savedLastOpen;
+            // מעבר מגרסה קודמת (בלי זיכרון מיקום): שומרים את היומן שהיה פתוח, אלא אם זה רק היומן הראשון שנפתח כברירת מחדל
+            if (!lastOpen.savedAt && rec.activeProjectId && state.projects[rec.activeProjectId]) {
+                const keys = Object.keys(state.projects[rec.activeProjectId].diaries);
+                lastOpen.projectId = rec.activeProjectId;
+                if (keys.indexOf(rec.activeDiaryId) > 0) {
+                    lastOpen.byProject[rec.activeProjectId] = { id: rec.activeDiaryId, ts: Number(rec.savedAt) || 0 };
+                }
+            }
+            state.activeProjectId = pickProjectId();
+            state.activeDiaryId = state.activeProjectId ? pickDiaryId(state.projects[state.activeProjectId]) : null;
 
             const sync = rec.sync && typeof rec.sync === 'object' ? rec.sync : {};
             SYNC.dirty = new Set(Array.isArray(sync.dirty) ? sync.dirty.filter(x => typeof x === 'string') : []);
@@ -3292,6 +3357,19 @@
 
             await runSyncCycle({ forcePull: true });
 
+            // אחרי ההורדה הראשונה מהענן: מעבר ליומן העדכני, רק אם המשתמש עוד לא בחר או ערך משהו
+            if (!userChosePosition && !isEditingTextField()) {
+                const pid = pickProjectId();
+                const did = pickDiaryId(state.projects[pid]);
+                if (did && (pid !== state.activeProjectId || did !== state.activeDiaryId)) {
+                    state.activeProjectId = pid;
+                    state.activeDiaryId = did;
+                    state.activeDayIdx = 0;
+                    saveLocal();
+                    renderAll();
+                }
+            }
+
             // בדיקה קלה (כמה בייטים) כל 15 שניות — הורדה מלאה רק אם מכשיר אחר שינה משהו
             setInterval(() => {
                 if (!document.hidden && !SYNC.inFlight) runSyncCycle();
@@ -3685,7 +3763,7 @@
                 }
             }
             return {
-                version: '8.2',
+                version: '8.3',
                 exportedAt: new Date().toISOString(),
                 syncRoomCode: state.syncRoomCode,
                 projects: state.projects,
@@ -3858,6 +3936,7 @@ pause
 
         // נקודת הכניסה לשמירה (נקראת אחרי כל שינוי): שמירה מקומית מושהית + סנכרון מושהה לענן
         function saveToCloud(immediate = false) {
+            rememberPosition();
             if (immediate) {
                 saveLocal();
                 return runSyncCycle();
@@ -4817,8 +4896,9 @@ pause
             state.activeProjectId = pId;
             const p = getActiveProject();
             ensureProjectHasDiary(p);
-            state.activeDiaryId = Object.keys(p.diaries)[0];
+            state.activeDiaryId = pickDiaryId(p);
             state.activeDayIdx = 0;
+            rememberPosition();
             saveLocal();
             renderAll();
         };
@@ -4826,6 +4906,7 @@ pause
         window.switchDiary = (dId) => {
             state.activeDiaryId = dId;
             state.activeDayIdx = 0;
+            rememberPosition();
             saveLocal();
             renderAll();
         };
@@ -5354,8 +5435,8 @@ pause
                 state.activeProjectId = fresh.id;
                 state.activeDiaryId = Object.keys(fresh.diaries)[0];
             } else {
-                state.activeProjectId = remainingKeys[0];
-                state.activeDiaryId = Object.keys(getActiveProject().diaries)[0];
+                state.activeProjectId = pickProjectId();
+                state.activeDiaryId = pickDiaryId(getActiveProject());
             }
             state.activeDayIdx = 0;
             closeModal('deleteProjectConfirmModal');
@@ -5425,7 +5506,7 @@ pause
             const dDel = getActiveDiary();
             if (!confirm(`למחוק את יומן מס' ${dDel ? dDel.diaryNumber : ''} לצמיתות (כולל תמונות)? מומלץ לשמור PDF לפני כן.`)) return;
             delete p.diaries[state.activeDiaryId];
-            state.activeDiaryId = Object.keys(p.diaries)[0];
+            state.activeDiaryId = pickDiaryId(p);
             state.activeDayIdx = 0;
             renderAll();
             saveToCloud();
