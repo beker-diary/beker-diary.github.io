@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-title" content="יומן עבודה בקר">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#020617">
-    <title>יומן עבודה שבועי ולוח שנה - v8.5 | בקר משיח / בקר ע.א הנדסה אזרחית</title>
+    <title>יומן עבודה שבועי ולוח שנה - v8.6 | בקר משיח / בקר ע.א הנדסה אזרחית</title>
     <script src="vendor/tailwind.js" onerror="var s=document.createElement('script');s.src='https://cdn.tailwindcss.com';document.head.appendChild(s);"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -92,6 +92,16 @@
             background-color: #f8fafc;
             font-weight: 700;
         }
+
+        /* יומן ארוך במיוחד: צפיפות וגודל כתב לפי הצורך, כדי שהטופס יישאר בדף אחד */
+        .form-page.form-tight-1 .paper-table td { padding-top: 1px !important; padding-bottom: 3px !important; line-height: 1.25 !important; }
+        .form-page.form-tight-1 .paper-table { margin-bottom: 6px !important; }
+        .form-page.form-tight-1 > div { margin-bottom: 3px !important; line-height: 1.5 !important; }
+        .form-page.form-tight-2 .paper-table { font-size: 10.5px; }
+        .form-page.form-tight-3 .paper-table { font-size: 10px; }
+
+        .form-sign-ref { display: none; }
+        .form-page.form-two-pages .form-sign-ref { display: table-row; }
 
         .paper-underline {
             display: inline-block;
@@ -223,7 +233,7 @@
                         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <h1 id="headerCompanyTitle" class="text-sm sm:text-lg font-extrabold leading-none">בקר משיח בע"מ</h1>
                         <span class="text-[10px] sm:text-[11px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-extrabold">
-                            v8.5
+                            v8.6
                         </span>
                         <span id="cloudBadge" class="text-[10px] sm:text-[11px] bg-slate-900 text-emerald-400 border border-slate-700 px-2 py-0.5 rounded-full font-medium">
                                 ● נשמר אוטומטית
@@ -2340,13 +2350,51 @@
             }
         }
 
-        function createPdfSheetElement(p, d) {
+        // הטופס (בלי נספח התמונות) תמיד בדף אחד: קודם מורידים שורות ריקות, ורק אם זה לא מספיק מצופפים ומקטינים מעט את הכתב
+        // (מ-11 עד 10 פיקסלים לכל היותר, 7.5 נקודות בדף מודפס). מתחת לזה עוברים לדף שני.
+        // שורה שיש בה טקסט לא נמחקת אף פעם.
+        const FORM_PAGE_MAX_PX = 278 * 96 / 25.4; // גובה דף A4 פחות שוליים
+        function fitFormToOnePage(root) {
+            const form = root.querySelector('.form-page');
+            if (!form) return;
+            const tooTall = () => form.offsetHeight > FORM_PAGE_MAX_PX;
+            const dropSpare = (selector, keep) => {
+                const rows = Array.from(form.querySelectorAll(selector));
+                while (rows.length > keep && tooTall()) rows.pop().remove();
+            };
+            dropSpare('.form-spare-work', 1);
+            dropSpare('.form-spare-note', 1);
+            dropSpare('.form-spare-work', 0);
+            dropSpare('.form-spare-note', 0);
+            for (let level = 1; level <= 3 && tooTall(); level++) form.classList.add('form-tight-' + level);
+            // יומן חריג באורכו שבכל זאת עובר לדף שני: מספר היומן מופיע ליד החתימות
+            if (tooTall()) form.classList.add('form-two-pages');
+        }
+
+        // הטופס המוכן לתצוגה ולהדפסה, אחרי התאמה לדף אחד (המדידה נעשית ברוחב של דף ה-PDF)
+        function buildFittedSheetHtml(p, d) {
+            const sheet = createPdfSheetElement(p, d, false);
+            // גם אם כבר במצב הדפסה, המידות נשארות של דף ה-PDF
+            ['width', 'min-width', 'max-width'].forEach(k => sheet.style.setProperty(k, '200mm', 'important'));
+            sheet.style.setProperty('padding', '6mm 8mm 0', 'important');
+            sheet.style.position = 'absolute';
+            sheet.style.left = '-10000px';
+            sheet.style.top = '0';
+            sheet.style.visibility = 'hidden';
+            document.body.appendChild(sheet);
+            fitFormToOnePage(sheet);
+            const html = sheet.innerHTML;
+            sheet.remove();
+            return html;
+        }
+
+        function createPdfSheetElement(p, d, forPdf = true) {
             const sheet = document.createElement('div');
             sheet.className = 'official-paper pdf-sheet';
             sheet.dir = 'rtl';
-            sheet.style.cssText = 'background:#ffffff;color:#000000;width:200mm;min-width:200mm;max-width:200mm;margin:0 auto;padding:6mm 8mm;box-sizing:border-box;font-family:Heebo,sans-serif;direction:rtl;unicode-bidi:embed;box-shadow:none;border:none;transform:none;';
+            sheet.style.cssText = 'background:#ffffff;color:#000000;width:200mm;min-width:200mm;max-width:200mm;margin:0 auto;padding:6mm 8mm 0;box-sizing:border-box;font-family:Heebo,sans-serif;direction:rtl;unicode-bidi:embed;box-shadow:none;border:none;transform:none;';
             sheet.innerHTML = buildOfficialSheetInnerHtml(p, d);
-            fixPdfBrackets(sheet);
+            if (forPdf) fixPdfBrackets(sheet);
             return sheet;
         }
 
@@ -2399,6 +2447,7 @@
                 stage.host.innerHTML = '';
                 stage.host.appendChild(sheet);
                 await waitForSheetAssets(sheet);
+                fitFormToOnePage(sheet);
                 if (i === 0) {
                     worker = html2pdf().set(opt).from(sheet).toPdf();
                 } else {
@@ -3805,7 +3854,7 @@
                 }
             }
             return {
-                version: '8.5',
+                version: '8.6',
                 exportedAt: new Date().toISOString(),
                 syncRoomCode: state.syncRoomCode,
                 projects: state.projects,
@@ -6312,7 +6361,7 @@ pause
             renderPreviewArrows(p, d);
             const sheet = document.getElementById('officialSheetContent');
             if (sheet) {
-                sheet.innerHTML = buildOfficialSheetInnerHtml(p, d);
+                sheet.innerHTML = buildFittedSheetHtml(p, d);
                 hydratePhotos(sheet).then(() => {
                     if (state.isPrintPreview) fitOfficialPaperToMobileScreen();
                 });
@@ -6358,7 +6407,7 @@ pause
                     `;
                 } else {
                     tableBRows += `
-                        <tr style="height: 22px;">
+                        <tr class="form-spare-work" style="height: 22px;">
                             <td style="width: 14%;">&nbsp;</td>
                             <td style="width: 71%;">&nbsp;</td>
                             <td style="width: 15%;">&nbsp;</td>
@@ -6372,8 +6421,9 @@ pause
             const totalNoteRows = Math.max(7, cLines.length, sLines.length);
             let notesRows = '';
             for (let i = 0; i < totalNoteRows; i++) {
+                const isSpare = !(cLines[i] || '').trim() && !(sLines[i] || '').trim();
                 notesRows += `
-                    <tr style="height: 21px;">
+                    <tr ${isSpare ? 'class="form-spare-note"' : ''} style="height: 21px;">
                         <td style="width: 50%; text-align: right; padding: 2px 6px;">${escapeHtml(cLines[i] || '')}</td>
                         <td style="width: 50%; text-align: right; padding: 2px 6px;">${escapeHtml(sLines[i] || '')}</td>
                     </tr>
@@ -6408,6 +6458,7 @@ pause
             const logoHtml = getProjectLogoHtml(p, 54);
 
             return `
+                <div class="form-page">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
                     <div style="text-align: right; flex: 1;">
                         <div style="font-size: 26px; font-weight: 900; line-height: 1.05; letter-spacing: -0.5px;">${escapeHtml(companyTitle)}</div>
@@ -6501,6 +6552,7 @@ pause
 
                 <table class="paper-table" style="margin-bottom: 4px; page-break-inside: avoid; break-inside: avoid;">
                     <tbody>
+                        <tr class="form-sign-ref"><td colspan="2" style="text-align: right; padding-right: 8px; font-weight: 700;">המשך יומן מס' ${escapeHtml(d.diaryNumber)} (${formatShortDate(d.startDate)} - ${formatShortDate(d.endDate)})</td></tr>
                         <tr style="height: 22px;">
                             <td style="width: 50%; text-align: right; padding-right: 8px; font-weight: 600;">
                                 השם והמשפחה: <span style="font-weight: 700;">${escapeHtml(d.contractorSignerName || 'נהאד מתאני')}</span>
@@ -6530,6 +6582,7 @@ pause
                         </tr>
                     </tbody>
                 </table>
+                </div>
                 ${contractorPhotosPrintHtml}
             `;
         }

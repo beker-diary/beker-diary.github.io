@@ -1,6 +1,6 @@
-// Service Worker — יומן עבודה בקר (v8.5)
+// Service Worker — יומן עבודה בקר (v8.6)
 // מאפשר פתיחה גם בלי אינטרנט. הנתונים עצמם נשמרים באפליקציה (IndexedDB) ומסתנכרנים לענן כשיש חיבור.
-const CACHE = 'beker-diary-v8.5';
+const CACHE = 'beker-diary-v8.6';
 const CORE = [
   './',
   './index.html',
