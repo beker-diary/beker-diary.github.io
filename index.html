@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-title" content="יומן עבודה בקר">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#020617">
-    <title>יומן עבודה שבועי ולוח שנה - v8.6 | בקר משיח / בקר ע.א הנדסה אזרחית</title>
+    <title>יומן עבודה שבועי ולוח שנה - v8.7 | בקר משיח / בקר ע.א הנדסה אזרחית</title>
     <script src="vendor/tailwind.js" onerror="var s=document.createElement('script');s.src='https://cdn.tailwindcss.com';document.head.appendChild(s);"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -233,7 +233,7 @@
                         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <h1 id="headerCompanyTitle" class="text-sm sm:text-lg font-extrabold leading-none">בקר משיח בע"מ</h1>
                         <span class="text-[10px] sm:text-[11px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-extrabold">
-                            v8.6
+                            v8.7
                         </span>
                         <span id="cloudBadge" class="text-[10px] sm:text-[11px] bg-slate-900 text-emerald-400 border border-slate-700 px-2 py-0.5 rounded-full font-medium">
                                 ● נשמר אוטומטית
@@ -451,6 +451,7 @@
                         </div>
                     </div>
                     <textarea id="txtContractorNotes" rows="4" oninput="updateDiaryProp('contractorNotes', this.value)" placeholder="הקלט או הקלד הערות קבלן, חריגים, עיכובים, חשיפת תשתיות קיימות..." class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm leading-relaxed focus:bg-white focus:border-blue-600 focus:outline-none"></textarea>
+                    <div id="fixPanelNotes"></div>
 
                     <!-- אזור תמונות שטח בהערות הקבלן -->
                     <div class="mt-3 pt-2.5 border-t border-slate-100">
@@ -749,6 +750,29 @@
             <div class="flex justify-end gap-2 mt-5 pt-3 border-t border-slate-100">
                 <button type="button" onclick="closeModal('columnsModal')" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl">ביטול</button>
                 <button type="button" onclick="saveColumnsModal()" class="px-4 py-2 text-xs font-bold bg-slate-900 text-white rounded-xl shadow">שמור</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- רשימת מילים מהשטח -->
+    <div id="fixWordsModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <h3 class="text-lg font-extrabold text-slate-900 mb-1">📖 רשימת מילים מהשטח</h3>
+            <p class="text-xs text-slate-500 mb-4">כשהמילה הלא נכונה מופיעה בטקסט, האפליקציה תשאל אם לתקן. היא לא משנה כלום לבד.</p>
+            <div class="space-y-3">
+                <div>
+                    <label for="fixWordFrom" class="block text-xs font-bold text-slate-700 mb-1">מה נכתב בטעות</label>
+                    <input type="text" id="fixWordFrom" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-base">
+                </div>
+                <div>
+                    <label for="fixWordTo" class="block text-xs font-bold text-slate-700 mb-1">מה צריך להיות</label>
+                    <input type="text" id="fixWordTo" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-base">
+                </div>
+                <button type="button" onclick="addFixWord()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm px-4 py-3 rounded-xl">+ הוסף לרשימה</button>
+            </div>
+            <div id="fixWordsList" class="mt-4 pt-3 border-t border-slate-100"></div>
+            <div class="flex justify-end mt-4">
+                <button type="button" onclick="closeModal('fixWordsModal')" class="px-5 py-2.5 text-sm font-bold bg-slate-900 text-white rounded-xl">סגור</button>
             </div>
         </div>
     </div>
@@ -1325,6 +1349,7 @@
             deletedProjectNames: [],
             frequentWorkers: [...DEFAULT_FREQUENT_WORKERS],
             frequentEquip: [...DEFAULT_FREQUENT_EQUIP],
+            fixWords: [],
             settingsUpdatedAt: 0,
             replacingSlot: null,
             activeProjectId: null,
@@ -1961,7 +1986,8 @@
             return {
                 frequentWorkers: state.frequentWorkers || [],
                 frequentEquip: state.frequentEquip || [],
-                contractorSignature: state.contractorSignature || ''
+                contractorSignature: state.contractorSignature || '',
+                fixWords: state.fixWords || []
             };
         }
 
@@ -2243,7 +2269,8 @@
             const remoteSettings = {
                 frequentWorkers: Array.isArray(data.frequentWorkers) ? data.frequentWorkers.filter(x => typeof x === 'string') : state.frequentWorkers,
                 frequentEquip: Array.isArray(data.frequentEquip) ? data.frequentEquip.filter(x => typeof x === 'string') : state.frequentEquip,
-                contractorSignature: (typeof data.contractorSignature === 'string' && data.contractorSignature !== '') ? data.contractorSignature : state.contractorSignature
+                contractorSignature: (typeof data.contractorSignature === 'string' && data.contractorSignature !== '') ? data.contractorSignature : state.contractorSignature,
+                fixWords: typeof data.fixWords === 'string' ? normalizeFixWords(data.fixWords) : (state.fixWords || [])
             };
             if (hashEntity(remoteSettings) !== hashEntity(settingsObj())) {
                 const rts = Number(data.settingsUpdatedAt) || 0;
@@ -2252,6 +2279,7 @@
                     state.frequentWorkers = remoteSettings.frequentWorkers;
                     state.frequentEquip = remoteSettings.frequentEquip;
                     state.contractorSignature = remoteSettings.contractorSignature;
+                    state.fixWords = remoteSettings.fixWords;
                     state.settingsUpdatedAt = rts;
                     SYNC.dirty.delete('s');
                     changed = true;
@@ -2848,6 +2876,7 @@
                 deletedProjectNames: state.deletedProjectNames || [],
                 frequentWorkers: state.frequentWorkers,
                 frequentEquip: state.frequentEquip,
+                fixWords: state.fixWords || [],
                 settingsUpdatedAt: state.settingsUpdatedAt || 0,
                 activeProjectId: state.activeProjectId,
                 activeDiaryId: state.activeDiaryId,
@@ -2956,6 +2985,7 @@
             if (Array.isArray(rec.frequentWorkers)) state.frequentWorkers = rec.frequentWorkers.filter(x => typeof x === 'string');
             if (Array.isArray(rec.frequentEquip)) state.frequentEquip = rec.frequentEquip.filter(x => typeof x === 'string');
             if (typeof rec.contractorSignature === 'string') state.contractorSignature = rec.contractorSignature;
+            state.fixWords = normalizeFixWords(rec.fixWords);
             state.settingsUpdatedAt = Number(rec.settingsUpdatedAt) || 0;
 
             state.meetings = normalizeMeetings(rec.meetings);
@@ -3056,6 +3086,10 @@
                         else if (pickWinner(lm, m) === 'remote') { replaceInPlace(lm, m); }
                     });
                     if (typeof data.contractorSignature === 'string' && data.contractorSignature) state.contractorSignature = data.contractorSignature;
+                    if (data.fixWords) {
+                        const have = new Set((state.fixWords || []).map(x => x.from));
+                        state.fixWords = [...(state.fixWords || []), ...normalizeFixWords(data.fixWords).filter(x => !have.has(x.from))];
+                    }
                     if (Array.isArray(data.frequentWorkers)) state.frequentWorkers = Array.from(new Set([...(state.frequentWorkers || []), ...data.frequentWorkers.filter(x => typeof x === 'string')]));
                     if (Array.isArray(data.frequentEquip)) state.frequentEquip = Array.from(new Set([...(state.frequentEquip || []), ...data.frequentEquip.filter(x => typeof x === 'string')]));
 
@@ -3273,6 +3307,7 @@
                     patch.frequentWorkers = state.frequentWorkers || [];
                     patch.frequentEquip = state.frequentEquip || [];
                     patch.contractorSignature = state.contractorSignature || '';
+                    patch.fixWords = JSON.stringify(state.fixWords || []);
                     patch.settingsUpdatedAt = state.settingsUpdatedAt || Date.now();
                 }
             });
@@ -3854,7 +3889,7 @@
                 }
             }
             return {
-                version: '8.6',
+                version: '8.7',
                 exportedAt: new Date().toISOString(),
                 syncRoomCode: state.syncRoomCode,
                 projects: state.projects,
@@ -3864,6 +3899,7 @@
                 frequentWorkers: state.frequentWorkers,
                 frequentEquip: state.frequentEquip,
                 contractorSignature: state.contractorSignature,
+                fixWords: state.fixWords || [],
                 photos,
                 conflictBackups: conflicts
             };
@@ -4866,10 +4902,191 @@ pause
                 isRecording = false;
                 activeVoiceField = null;
                 updateMicUI();
+                refreshFixPanels();
             };
 
             return rec;
         }
+
+        // =====================================================================
+        // רשימת מילים מהשטח: סימון טעויות הקלטה מוכרות והצעת תיקון. שום מילה לא משתנה בלי לחיצה של המשתמש.
+        // =====================================================================
+        const FIX_LETTERS = 'א-ת';
+        const FIX_PREFIX = '(?:ו?(?:כש|ש)?(?:מה|לה|[הבלמכ])?)';
+        // near: מילים שלפחות אחת מהן צריכה להופיע ליד (עד 3 מילים), כי המילה תקינה בפני עצמה. notNear: מילים שמבטלות את הסימון
+        const BUILTIN_FIXES = [
+            { from: 'גידול', to: 'גידור', near: /^(?:[והבלמש]?הסדרי?|[ול]?תנועה|[והבלמ]?אתר|ניידת?|זמני|[והבל]?מתחם|[והבל]?חניון|[והבלמ]?רשת|איסכורית|[ולה]?התקנת|הקמת|[ולה]?פירוק|[והב]?גדרות?|[והבל]?שטח)$/, notNear: /^(?:עצים|צמחי[םה]|צמחיה|דשא|שתילים|ילדים)$/ },
+            { from: 'מפקר', to: 'מפקח' },
+            { from: 'ריקוב', to: 'קוב', near: /^(?:\d[\d.,]*|חול|מצעי?ם?|מצע|בטון|עפר|אדמה|פסולת|חצץ|אגו"ם|מילוי|חפירה|CLSM)$/, notNear: /^(?:עץ|עצים|שורשים|עלים)$/ },
+            { from: 'שירכבה', to: 'שכבה' },
+            { from: 'חנות', to: 'כנות', only: 'ה', nextStartsWith: /^ל/, near: /^(?:[ולה]?ביצוע|[ו]?המשך|תחילת|התחלת|סיום|עשו|[ו]?ביצענו|עבודות)$/, notNear: /^(?:[מ]?ליד|מול|אל|בתוך|מאחורי|בעל|ל?חנויות|קניות)$/ },
+            { from: 'אלעל', to: 'אלעד', notNear: /^(?:טיסה|טיסת|מטוס)$/ },
+            { from: 'להתבתלבש', to: 'להתלבש', noPrefix: true }
+        ];
+        const FIX_IGNORED_KEY = 'beker_fix_ignored';
+        let fixIgnored = (() => {
+            try { const a = JSON.parse(safeStorageGet(FIX_IGNORED_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch (e) { return []; }
+        })();
+
+        function normalizeFixWords(raw) {
+            let arr = raw;
+            if (typeof raw === 'string') { try { arr = JSON.parse(raw); } catch (e) { arr = []; } }
+            return asArray(arr)
+                .filter(x => x && typeof x.from === 'string' && typeof x.to === 'string' && x.from.trim() && x.to.trim())
+                .map(x => ({ from: x.from.trim(), to: x.to.trim() }));
+        }
+
+        function fixPattern(rule) {
+            const body = rule.from.trim().split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+            const prefix = rule.noPrefix ? '' : (rule.only ? `(?:ו?ש?[בלמ]?${rule.only})` : FIX_PREFIX);
+            return new RegExp(`(^|[^${FIX_LETTERS}A-Za-z0-9])(${prefix})(${body})(?![${FIX_LETTERS}A-Za-z0-9])`, 'g');
+        }
+
+        function findWordFixes(text) {
+            const src = String(text || '');
+            if (!src.trim()) return [];
+            const custom = (state.fixWords || []);
+            const customFrom = new Set(custom.map(x => x.from));
+            const rules = [...custom, ...BUILTIN_FIXES.filter(b => !customFrom.has(b.from))];
+            const out = [];
+            const words = s => s.split(/[^א-תA-Za-z0-9.,"'׳״]+/).map(w => w.replace(/^[.,"'׳״]+|[.,"'׳״]+$/g, '')).filter(Boolean);
+            rules.forEach(rule => {
+                const re = fixPattern(rule);
+                let m;
+                while ((m = re.exec(src))) {
+                    const start = m.index + m[1].length;
+                    const wrong = m[2] + m[3];
+                    const end = start + wrong.length;
+                    re.lastIndex = end;
+                    const before = words(src.slice(0, start)).slice(-3);
+                    const after = words(src.slice(end)).slice(0, 3);
+                    const around = [...before, ...after];
+                    if (rule.notNear && around.some(w => rule.notNear.test(w))) continue;
+                    if (rule.near) {
+                        const ok = around.some(w => rule.near.test(w)) || (rule.nextStartsWith && after[0] && rule.nextStartsWith.test(after[0]));
+                        if (!ok) continue;
+                    }
+                    const key = `${wrong}>${rule.to}|${before.slice(-2).join(' ')}|${after.slice(0, 2).join(' ')}`;
+                    if (fixIgnored.includes(key)) continue;
+                    if (out.some(o => start < o.end && end > o.start)) continue;
+                    out.push({ start, end, wrong, right: m[2] + rule.to, key });
+                }
+            });
+            return out.sort((a, b) => a.start - b.start);
+        }
+
+        const FIX_FIELDS = {
+            workDescription: { inputId: 'txtWorkDesc', panelId: 'fixPanelWork' },
+            contractorNotes: { inputId: 'txtContractorNotes', panelId: 'fixPanelNotes' }
+        };
+
+        function renderFixPanel(field) {
+            const cfg = FIX_FIELDS[field];
+            const input = document.getElementById(cfg.inputId);
+            const panel = document.getElementById(cfg.panelId);
+            if (!input || !panel) return;
+            // בזמן הקלטה הטקסט עוד משתנה, לכן הסימון מופיע רק בסיומה
+            const list = (isRecording && activeVoiceField === field) ? [] : findWordFixes(input.value);
+            const rows = list.map(f => {
+                const pre = input.value.slice(Math.max(0, f.start - 22), f.start).replace(/^\S*\s/, f.start > 22 ? '… ' : '$&').replace(/\n/g, ' ');
+                const post = input.value.slice(f.end, f.end + 22).replace(/\n/g, ' ');
+                return `
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-white border border-amber-200 rounded-xl px-3 py-2">
+                        <div class="text-sm text-slate-800">
+                            <div class="text-xs text-slate-500">${escapeHtml(pre)}<span class="bg-amber-200 text-slate-900 font-extrabold px-1 rounded">${escapeHtml(f.wrong)}</span>${escapeHtml(post)}</div>
+                            <div class="font-bold mt-1">התכוונת ל"${escapeHtml(f.right)}"?</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="applyWordFix(${jsArg(field)}, ${f.start}, ${jsArg(f.key)})" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs px-3.5 py-2.5 rounded-xl">✓ כן, תקן</button>
+                            <button type="button" onclick="ignoreWordFix(${jsArg(field)}, ${jsArg(f.key)})" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3.5 py-2.5 rounded-xl border border-slate-300">להשאיר</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            panel.innerHTML = `
+                ${rows ? `<div class="mt-2 bg-amber-50 border border-amber-300 rounded-2xl p-2.5 space-y-2">
+                    <div class="text-xs font-extrabold text-amber-950">⚠️ מילים שאולי נשמעו לא נכון בהקלטה (${list.length}):</div>
+                    ${rows}
+                </div>` : ''}
+                <button type="button" onclick="openFixWordsModal(${jsArg(field)})" class="mt-1.5 text-xs font-bold text-slate-600 underline py-1.5">📖 רשימת מילים / הוספת מילה</button>
+            `;
+        }
+
+        function writeFixField(field, value) {
+            const input = document.getElementById(FIX_FIELDS[field].inputId);
+            if (input) input.value = value;
+            if (field === 'workDescription') setDayWorkDescription(value);
+            else updateDiaryProp('contractorNotes', value);
+        }
+
+        window.applyWordFix = (field, start, key) => {
+            const input = document.getElementById(FIX_FIELDS[field].inputId);
+            if (!input) return;
+            const f = findWordFixes(input.value).find(x => x.start === start && x.key === key);
+            if (!f) { renderFixPanel(field); return; }
+            writeFixField(field, input.value.slice(0, f.start) + f.right + input.value.slice(f.end));
+            toast(`תוקן: "${f.wrong}" ← "${f.right}"`);
+        };
+
+        window.ignoreWordFix = (field, key) => {
+            fixIgnored = [...fixIgnored.filter(k => k !== key), key].slice(-500);
+            safeStorageSet(FIX_IGNORED_KEY, JSON.stringify(fixIgnored));
+            renderFixPanel(field);
+            renderDayTabs();
+        };
+
+        function renderFixWordsList() {
+            const box = document.getElementById('fixWordsList');
+            const row = (x, i) => `
+                <div class="flex items-center justify-between gap-2 border-b border-slate-100 py-1.5">
+                    <span class="text-sm font-semibold text-slate-800">${escapeHtml(x.from)} ← ${escapeHtml(x.to)}</span>
+                    ${i === null ? '<span class="text-[11px] text-slate-400">קבועה</span>' : `<button type="button" onclick="removeFixWord(${i})" class="text-xs font-bold text-rose-600 px-3 py-2">מחק</button>`}
+                </div>`;
+            const own = (state.fixWords || []).map((x, i) => row(x, i)).join('');
+            const builtin = BUILTIN_FIXES.map(x => row(x.only ? { from: x.only + x.from, to: x.only + x.to } : x, null)).join('');
+            box.innerHTML = `${own}${builtin}`;
+        }
+
+        let fixModalField = 'workDescription';
+        window.openFixWordsModal = (field) => {
+            fixModalField = FIX_FIELDS[field] ? field : 'workDescription';
+            const input = document.getElementById(FIX_FIELDS[fixModalField].inputId);
+            // מילה שסומנה בטקסט נכנסת לבד לשדה הראשון
+            const sel = input ? input.value.slice(input.selectionStart, input.selectionEnd).trim() : '';
+            document.getElementById('fixWordFrom').value = sel.length <= 40 && !sel.includes('\n') ? sel : '';
+            document.getElementById('fixWordTo').value = '';
+            renderFixWordsList();
+            const modal = document.getElementById('fixWordsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        function refreshFixPanels() {
+            renderFixPanel('workDescription');
+            renderFixPanel('contractorNotes');
+            renderDayTabs();
+        }
+
+        window.addFixWord = () => {
+            const from = document.getElementById('fixWordFrom').value.trim().replace(/\s+/g, ' ');
+            const to = document.getElementById('fixWordTo').value.trim().replace(/\s+/g, ' ');
+            if (from.length < 2 || !to) { toast('נא למלא את שתי המילים'); return; }
+            if (from === to) { toast('שתי המילים זהות'); return; }
+            state.fixWords = [...(state.fixWords || []).filter(x => x.from !== from), { from, to }];
+            document.getElementById('fixWordFrom').value = '';
+            document.getElementById('fixWordTo').value = '';
+            renderFixWordsList();
+            refreshFixPanels();
+            saveToCloud();
+            toast(`נוסף לרשימה: "${from}" ← "${to}"`);
+        };
+
+        window.removeFixWord = (i) => {
+            state.fixWords = (state.fixWords || []).filter((x, idx) => idx !== i);
+            renderFixWordsList();
+            refreshFixPanels();
+            saveToCloud();
+        };
 
         function getVoiceTargetElement() {
             if (activeVoiceField === 'workDescription') return document.getElementById('txtWorkDesc');
@@ -5019,6 +5236,7 @@ pause
             const d = getActiveDiary();
             if (!d) return;
             d[prop] = val;
+            if (prop === 'contractorNotes') renderFixPanel('contractorNotes');
             if (prop === 'diaryNumber' || prop === 'isRetroactive') {
                 document.getElementById('badgeDiaryNum').textContent = d.diaryNumber;
                 renderHeaderAndSelectors();
@@ -5372,6 +5590,7 @@ pause
             const d = getActiveDiary();
             d.days[state.activeDayIdx].workDescription = val;
             renderDayTabs();
+            renderFixPanel('workDescription');
             renderOfficialPrintSheet();
             saveToCloud();
         };
@@ -6110,6 +6329,7 @@ pause
             document.getElementById('chkFridayWork').checked = Boolean(d.hasFridayWork);
 
             document.getElementById('txtContractorNotes').value = d.contractorNotes || '';
+            renderFixPanel('contractorNotes');
             document.getElementById('txtSupervisorNotes').value = d.supervisorNotes || '';
             document.getElementById('fieldContractorSigner').value = d.contractorSignerName || 'נהאד מתאני';
             document.getElementById('fieldContractorSignDate').value = d.contractorSignDate || d.endDate || '';
@@ -6137,6 +6357,7 @@ pause
                     <span class="w-2 h-2 rounded-full ${filled ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
                     <span>יום ${dayObj.dayLetter}</span>
                     <span class="font-normal opacity-75">(${formatShortDate(dayObj.date).slice(0, 5)})</span>
+                    ${findWordFixes(dayObj.workDescription).length ? '<span title="יש מילים לבדיקה">⚠️</span>' : ''}
                 `;
                 container.appendChild(btn);
             });
@@ -6257,6 +6478,7 @@ pause
                         </div>
 
                         <textarea id="txtWorkDesc" rows="8" oninput="setDayWorkDescription(this.value)" placeholder="הקלט או הקלד את תיאור העבודה שבוצעה באתר... (ניתן לתקן ולערוך ידנית כל מילה בכל רגע)" class="w-full flex-1 bg-slate-50 border border-slate-300 rounded-2xl p-3.5 text-sm leading-relaxed focus:bg-white focus:border-blue-600 focus:outline-none">${escapeHtml(day.workDescription)}</textarea>
+                        <div id="fixPanelWork"></div>
                     </div>
 
                     <div class="lg:col-span-5 space-y-4">
@@ -6329,6 +6551,7 @@ pause
                 </div>
             `;
             updateMicUI();
+            renderFixPanel('workDescription');
         }
 
         // בניית הטופס הרשמי רק כשהוא מוצג (או לפני הדפסה) — מונע איטיות בהקלדה בנייד
