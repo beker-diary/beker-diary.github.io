@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-title" content="יומן עבודה בקר">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#020617">
-    <title>יומן עבודה שבועי ולוח שנה - v8.4 | בקר משיח / בקר ע.א הנדסה אזרחית</title>
+    <title>יומן עבודה שבועי ולוח שנה - v8.5 | בקר משיח / בקר ע.א הנדסה אזרחית</title>
     <script src="vendor/tailwind.js" onerror="var s=document.createElement('script');s.src='https://cdn.tailwindcss.com';document.head.appendChild(s);"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -99,6 +99,18 @@
             padding: 0 5px;
             font-weight: 700;
             min-height: 16px;
+        }
+
+        /* חיצים בצדי תצוגת הטופס — רק במסך רחב, שבו יש מקום לידם */
+        .preview-side-arrow { display: none; }
+        @media (min-width: 1100px) {
+            .preview-side-arrow {
+                display: flex; align-items: center; justify-content: center;
+                position: fixed; top: 55%; z-index: 30;
+                width: 52px; height: 72px; border-radius: 14px;
+                background: #0f172a; color: #ffffff; font-size: 22px;
+                box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+            }
         }
 
         .calendar-cell {
@@ -211,7 +223,7 @@
                         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <h1 id="headerCompanyTitle" class="text-sm sm:text-lg font-extrabold leading-none">בקר משיח בע"מ</h1>
                         <span class="text-[10px] sm:text-[11px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-extrabold">
-                            v8.4
+                            v8.5
                         </span>
                         <span id="cloudBadge" class="text-[10px] sm:text-[11px] bg-slate-900 text-emerald-400 border border-slate-700 px-2 py-0.5 rounded-full font-medium">
                                 ● נשמר אוטומטית
@@ -543,6 +555,14 @@
                 </button>
             </div>
         </div>
+        <!-- מעבר ליומן הקודם / הבא בלי לחזור לרשימה -->
+        <div class="no-print mb-3 flex items-center justify-between gap-2">
+            <button type="button" id="btnPreviewPrevDiary" onclick="stepPreviewDiary(-1)" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-extrabold px-4 py-3 rounded-xl shadow whitespace-nowrap">▶ הקודם</button>
+            <span id="previewDiaryLabel" class="text-xs sm:text-sm font-extrabold text-slate-800 text-center"></span>
+            <button type="button" id="btnPreviewNextDiary" onclick="stepPreviewDiary(1)" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-extrabold px-4 py-3 rounded-xl shadow whitespace-nowrap">הבא ◀</button>
+        </div>
+        <button type="button" id="btnPreviewPrevSide" onclick="stepPreviewDiary(-1)" title="היומן הקודם" class="preview-side-arrow no-print" style="right: 12px;">▶</button>
+        <button type="button" id="btnPreviewNextSide" onclick="stepPreviewDiary(1)" title="היומן הבא" class="preview-side-arrow no-print" style="left: 12px;">◀</button>
         <div id="mobilePaperViewport" class="mobile-paper-viewport">
             <div class="official-paper" id="officialSheetContent"></div>
         </div>
@@ -2307,12 +2327,26 @@
         }
 
         // גיליון בגודל שטח ההדפסה המדויק (A4 פחות שוליים = 200 מ"מ), כך ששום צד לא נחתך
+        // ספריית ה-PDF מציירת כל אות לבד ולא הופכת סוגריים בטקסט עברי, לכן הופכים אותם מראש (רק בעותק של ה-PDF)
+        function fixPdfBrackets(root) {
+            const swap = { '(': ')', ')': '(', '[': ']', ']': '[' };
+            const isLatin = c => /[A-Za-z]/.test(c || '');
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                const t = node.nodeValue;
+                if (!/[()\[\]]/.test(t)) continue;
+                node.nodeValue = t.replace(/[()\[\]]/g, (c, i) => (isLatin(t[i - 1]) && isLatin(t[i + 1]) ? c : swap[c]));
+            }
+        }
+
         function createPdfSheetElement(p, d) {
             const sheet = document.createElement('div');
             sheet.className = 'official-paper pdf-sheet';
             sheet.dir = 'rtl';
             sheet.style.cssText = 'background:#ffffff;color:#000000;width:200mm;min-width:200mm;max-width:200mm;margin:0 auto;padding:6mm 8mm;box-sizing:border-box;font-family:Heebo,sans-serif;direction:rtl;unicode-bidi:embed;box-shadow:none;border:none;transform:none;';
             sheet.innerHTML = buildOfficialSheetInnerHtml(p, d);
+            fixPdfBrackets(sheet);
             return sheet;
         }
 
@@ -3771,7 +3805,7 @@
                 }
             }
             return {
-                version: '8.4',
+                version: '8.5',
                 exportedAt: new Date().toISOString(),
                 syncRoomCode: state.syncRoomCode,
                 projects: state.projects,
@@ -4275,7 +4309,11 @@ pause
         }
 
         // טעינת קובץ תמונה, הקטנה ודחיסה ל-JPEG. נכשל בצורה מסודרת (למשל HEIC במחשב)
-        function loadImageFileAsJpeg(file, maxDim = 640, quality = 0.72) {
+        // גודל ואיכות שמירה של תמונות שטח (מספיק לקריאת מידות וכיתובים בסקיצות)
+        const PHOTO_MAX_DIM = 1600;
+        const PHOTO_QUALITY = 0.8;
+
+        function loadImageFileAsJpeg(file, maxDim = PHOTO_MAX_DIM, quality = PHOTO_QUALITY) {
             return new Promise(async (resolve, reject) => {
                 const exifDate = await readExifDateTaken(file);
                 const takenDate = exifDate || (file.lastModified ? toLocalDateStr(new Date(file.lastModified)) : todayLocalStr());
@@ -4323,7 +4361,7 @@ pause
             let failed = 0;
             for (const file of files) {
                 try {
-                    loaded.push(await loadImageFileAsJpeg(file, 640, 0.72));
+                    loaded.push(await loadImageFileAsJpeg(file));
                 } catch (e) {
                     failed++;
                 }
@@ -4424,7 +4462,7 @@ pause
             let failed = 0;
             for (let idx = 0; idx < files.length; idx++) {
                 try {
-                    const item = await loadImageFileAsJpeg(files[idx], 640, 0.72);
+                    const item = await loadImageFileAsJpeg(files[idx]);
                     pendingBatchPhotos.push({
                         tempIdx: idx,
                         takenDate: item.takenDate,
@@ -4558,7 +4596,7 @@ pause
                     <span class="absolute top-2 right-2 bg-slate-900/85 text-amber-300 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md">
                         יומן ${escapeHtml(d.diaryNumber)}${ph.takenDate ? ' • ' + formatShortDate(ph.takenDate).slice(0, 5) : ''}
                     </span>
-                    <img ${photoImgAttrs(ph)} alt="תמונת שטח ${idx + 1}" class="w-full h-24 object-cover rounded-lg bg-slate-100">
+                    <img ${photoImgAttrs(ph)} alt="תמונת שטח ${idx + 1}" class="w-full h-24 object-contain rounded-lg bg-slate-100">
                     <input type="text" value="${escapeHtml(ph.caption)}" oninput="updateContractorPhotoCaption(${jsArg(ph.id)}, this.value)" placeholder="כיתוב לתמונה..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-medium focus:bg-white focus:border-blue-500 focus:outline-none">
                     ${allProjects.length > 1 ? `
                         <select onchange="movePhotoToProject(${jsArg(ph.id)}, this.value)" title="העבר תמונה לפרויקט/אתר אחר" class="w-full bg-indigo-50/70 border border-indigo-200 rounded-lg px-1.5 py-0.5 text-[10px] font-bold text-indigo-950">
@@ -5243,8 +5281,7 @@ pause
                 return;
             }
             const canvas = document.createElement('canvas');
-            const maxDim = 640;
-            const scale = Math.min(1, maxDim / Math.max(videoEl.videoWidth, videoEl.videoHeight));
+            const scale = Math.min(1, PHOTO_MAX_DIM / Math.max(videoEl.videoWidth, videoEl.videoHeight));
             canvas.width = Math.round(videoEl.videoWidth * scale);
             canvas.height = Math.round(videoEl.videoHeight * scale);
             const ctx = canvas.getContext('2d');
@@ -5255,7 +5292,7 @@ pause
 
             if (!Array.isArray(d.contractorPhotos)) d.contractorPhotos = [];
             const camPhotoId = 'photo_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-            putPhotoData(camPhotoId, canvas.toDataURL('image/jpeg', 0.78), true);
+            putPhotoData(camPhotoId, canvas.toDataURL('image/jpeg', PHOTO_QUALITY), true);
             d.contractorPhotos.push({
                 id: camPhotoId,
                 projectId: p ? p.id : '',
@@ -6246,12 +6283,33 @@ pause
         }
 
         // בניית הטופס הרשמי רק כשהוא מוצג (או לפני הדפסה) — מונע איטיות בהקלדה בנייד
+        // סדר היומנים בפרויקט: מהישן לחדש
+        function diariesOldToNew(p) {
+            return Object.values((p && p.diaries) || {}).sort((a, b) =>
+                (a.startDate || '').localeCompare(b.startDate || '') || (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+        }
+
+        window.stepPreviewDiary = (step) => {
+            const list = diariesOldToNew(getActiveProject());
+            const next = list[list.findIndex(d => d.id === state.activeDiaryId) + step];
+            if (next) switchDiary(next.id);
+        };
+
+        function renderPreviewArrows(p, d) {
+            const list = diariesOldToNew(p);
+            const i = list.findIndex(x => x.id === d.id);
+            ['btnPreviewPrevDiary', 'btnPreviewPrevSide'].forEach(id => { document.getElementById(id).disabled = i <= 0; });
+            ['btnPreviewNextDiary', 'btnPreviewNextSide'].forEach(id => { document.getElementById(id).disabled = i === list.length - 1; });
+            document.getElementById('previewDiaryLabel').textContent = `יומן ${d.diaryNumber} | ${formatShortDate(d.startDate)} - ${formatShortDate(d.endDate)} (${i + 1} מתוך ${list.length})`;
+        }
+
         function renderOfficialPrintSheet(force = false) {
             if (!force && !(state.isPrintPreview && state.mainTab === 'diary')) return;
             const p = getActiveProject();
             const d = getActiveDiary();
             if (!p || !d) return;
 
+            renderPreviewArrows(p, d);
             const sheet = document.getElementById('officialSheetContent');
             if (sheet) {
                 sheet.innerHTML = buildOfficialSheetInnerHtml(p, d);
@@ -6327,26 +6385,16 @@ pause
             const contractorPhotosPrintHtml = attachedPhotos.length > 0
                 ? `
                     <div style="page-break-before: always; break-before: page; padding-top: 8px;">
-                        <table class="paper-table" style="margin-bottom: 10px;">
-                            <tbody>
-                                <tr>
-                                    <td style="text-align: right; padding: 8px;">
-                                        <div style="font-size: 11.5px; font-weight: 800; margin-bottom: 6px; border-bottom: 1px solid #000; padding-bottom: 4px;">
-                                            נספח תמונות שטח ואסמכתאות — פרויקט: ${escapeHtml(p.workName)} | יומן מס' ${escapeHtml(d.diaryNumber)} (${formatShortDate(d.startDate)} - ${formatShortDate(d.endDate)}):
-                                        </div>
-                                        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-                                            ${attachedPhotos.map((ph, idx) => `
-                                                <div style="border: 1px solid #000000; padding: 4px; width: 47%; text-align: center; background: #fff; page-break-inside: avoid; break-inside: avoid;">
-                                                    <img ${photoImgAttrs(ph)} alt="תמונה ${idx + 1}" style="width: 100%; height: 145px; object-fit: cover; display: block; margin-bottom: 4px;">
-                                                    <div style="font-size: 10.5px; font-weight: 700;">${escapeHtml(ph.caption) || ('תמונה ' + (idx + 1))}</div>
-                                                    <div style="font-size: 9px; color: #334155;">יומן מס' ${escapeHtml(d.diaryNumber)} (${formatShortDate(d.startDate)}-${formatShortDate(d.endDate)})</div>
-                                                </div>
-                                            `).join('')}
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
+                        <div style="font-size: 11.5px; font-weight: 800; text-align: right; margin-bottom: 8px; border-bottom: 1px solid #000; padding-bottom: 4px;">
+                            נספח תמונות שטח ואסמכתאות — פרויקט: ${escapeHtml(p.workName)} | יומן מס' ${escapeHtml(d.diaryNumber)} (${formatShortDate(d.startDate)} - ${formatShortDate(d.endDate)}):
+                        </div>
+                        ${attachedPhotos.map((ph, idx) => `
+                            <div style="padding: 6px 0; page-break-inside: avoid; break-inside: avoid;"><div style="border: 1px solid #000000; padding: 4px; text-align: center; background: #fff;">
+                                <img ${photoImgAttrs(ph)} alt="תמונה ${idx + 1}" style="max-width: 100%; max-height: 430px; width: auto; height: auto; display: block; margin: 0 auto 4px;">
+                                <div style="font-size: 10.5px; font-weight: 700;">${escapeHtml(ph.caption) || ('תמונה ' + (idx + 1))}</div>
+                                <div style="font-size: 9px; color: #334155;">יומן מס' ${escapeHtml(d.diaryNumber)} (${formatShortDate(d.startDate)}-${formatShortDate(d.endDate)})</div>
+                            </div></div>
+                        `).join('')}
                     </div>
                 `
                 : '';
